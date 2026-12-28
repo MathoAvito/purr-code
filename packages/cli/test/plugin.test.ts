@@ -97,16 +97,50 @@ describe("hooks.json manifest (PC-401 / §15)", () => {
       description: "x",
       hooks: {
         UserPromptSubmit: [
-          { hooks: [{ type: "command", command: "node", args: ["h.js", "start"], async: true, timeout: 5 }] },
+          {
+            hooks: [
+              {
+                type: "command",
+                command: "node",
+                args: ["h.js", "start"],
+                async: true,
+                timeout: 5,
+              },
+            ],
+          },
         ],
         Stop: [
-          { hooks: [{ type: "command", command: "node", args: ["h.js", "stop"], async: true, timeout: 5 }] },
+          {
+            hooks: [
+              { type: "command", command: "node", args: ["h.js", "stop"], async: true, timeout: 5 },
+            ],
+          },
         ],
         StopFailure: [
-          { hooks: [{ type: "command", command: "node", args: ["h.js", "failure"], async: true, timeout: 5 }] },
+          {
+            hooks: [
+              {
+                type: "command",
+                command: "node",
+                args: ["h.js", "failure"],
+                async: true,
+                timeout: 5,
+              },
+            ],
+          },
         ],
         SessionEnd: [
-          { hooks: [{ type: "command", command: "node", args: ["h.js", "session-end"], async: true, timeout: 5 }] },
+          {
+            hooks: [
+              {
+                type: "command",
+                command: "node",
+                args: ["h.js", "session-end"],
+                async: true,
+                timeout: 5,
+              },
+            ],
+          },
         ],
       },
     };
