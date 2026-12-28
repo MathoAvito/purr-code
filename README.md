@@ -10,7 +10,7 @@ PurrCode is an open-source [Claude Code](https://code.claude.com) addon that pla
 
 ## Install
 
-Requires [Node.js 20+](https://nodejs.org/) and [Claude Code](https://code.claude.com) on your `PATH`.
+Requires [Node.js 22+](https://nodejs.org/) and [Claude Code](https://code.claude.com) on your `PATH`.
 
 ```bash
 npm install -g purr-code

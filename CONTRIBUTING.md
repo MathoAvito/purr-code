@@ -10,7 +10,7 @@ PurrCode launches under a **BDFL** model (single maintainer: [@MathoAvito](https
 
 ## Development setup
 
-Requirements: Node.js 20+, pnpm (see `packageManager` in root `package.json`).
+Requirements: Node.js 22+, pnpm (see `packageManager` in root `package.json`).
 
 ```bash
 pnpm install

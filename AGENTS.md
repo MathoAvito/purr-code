@@ -46,7 +46,7 @@ Workflow skills (implement story / spike / sprint review) live under [`.cursor/s
 ## Commands
 
 ```bash
-pnpm install                 # setup (Node 20+, pnpm workspace)
+pnpm install                 # setup (Node 22+, pnpm workspace)
 pnpm lint                    # ESLint + Prettier check
 pnpm typecheck               # tsc --noEmit, strict
 pnpm test                    # Vitest unit tests
@@ -78,6 +78,6 @@ Set `PURRCODE_FAKE_AUDIO=1` (as in the Commands block above) to use the fake aud
 ## Conventions
 
 - **One branch per sprint.** Each sprint gets a single branch off `main`, named `sprint-N-<short-slug>` (e.g. `sprint-1-walking-skeleton`, `sprint-2-reliability`). All stories in that sprint land on that branch; merge via one PR when the sprint is ready. Never commit sprint work directly to `main`. Commits still reference the story ID (e.g. `feat(daemon): session registry state machine (PC-105)`).
-- TypeScript strict, Node 20+, pnpm. Conventional-commit style messages referencing the story ID.
+- TypeScript strict, Node 22+, pnpm. Conventional-commit style messages referencing the story ID.
 - When a story is complete: tick its checkboxes in the sprint file and update the board in `docs/planning/START-HERE.md` in the same commit.
 - Scope discipline: PRD §5 non-goals are enforced. If a change drifts toward them, stop and say so instead of building it.
