@@ -5,7 +5,13 @@ export const PROTOCOL_VERSION = 1 as const;
 /** Max bytes for a single NDJSON line (untrusted input — §13). */
 export const MAX_MESSAGE_BYTES = 64 * 1024;
 
-export const FIRE_AND_FORGET_OPS = ["start", "stop", "failure", "session-end"] as const;
+export const FIRE_AND_FORGET_OPS = [
+  "start",
+  "heartbeat",
+  "stop",
+  "failure",
+  "session-end",
+] as const;
 export const REQUEST_OPS = ["status", "volume", "preview", "set-config", "shutdown"] as const;
 export const ALL_OPS = [...FIRE_AND_FORGET_OPS, ...REQUEST_OPS] as const;
 
@@ -31,6 +37,15 @@ export type SessionScopedMessage = ControlMessageBase & {
   sessionId: string;
 };
 
+/** Tool activity inside a turn. The id is Claude's opaque `tool_use_id`. */
+export type ToolActivity = { phase: "start" | "end"; id: string };
+
+export type HeartbeatMessage = ControlMessageBase & {
+  op: "heartbeat";
+  sessionId: string;
+  tool?: ToolActivity;
+};
+
 export type StatusMessage = ControlMessageBase & { op: "status"; id: string };
 export type VolumeMessage = ControlMessageBase & {
   op: "volume";
@@ -54,6 +69,7 @@ export type ShutdownMessage = ControlMessageBase & { op: "shutdown"; id: string 
 export type ControlRequest =
   | StartMessage
   | SessionScopedMessage
+  | HeartbeatMessage
   | StatusMessage
   | VolumeMessage
   | PreviewMessage
@@ -169,6 +185,17 @@ function validateOp(
       }
       if (typeof raw.starttime === "string" && raw.starttime.length <= 256) {
         msg.starttime = raw.starttime;
+      }
+      return msg;
+    }
+    case "heartbeat": {
+      const sessionId = asNonEmptyString(raw.sessionId);
+      if (!sessionId) throw new Error("heartbeat requires sessionId");
+      const msg: HeartbeatMessage = { v: PROTOCOL_VERSION, op: "heartbeat", sessionId };
+      if (isPlainObject(raw.tool)) {
+        const { phase } = raw.tool;
+        const toolId = asRequestId(raw.tool.id);
+        if ((phase === "start" || phase === "end") && toolId) msg.tool = { phase, id: toolId };
       }
       return msg;
     }

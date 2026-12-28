@@ -12,6 +12,7 @@ import {
 } from "../audio/detect.js";
 import { isFakeAudioEnabled } from "../audio/fake/index.js";
 import { resolveBundledSoundPath } from "../audio/wavCache.js";
+import { resolveCliEnv } from "./pluginEnv.js";
 import { style } from "./style.js";
 import type { DoctorDeps } from "./doctorChecks.js";
 
@@ -69,12 +70,15 @@ export async function runCli(options: RunCliOptions = {}): Promise<RunCliResult>
   const err = options.stderr ?? ((line: string) => process.stderr.write(`${line}\n`));
   const ensure = options.ensureDaemon ?? ensureDaemonRunning;
   const cmd = (argv[0] ?? "help").toLowerCase();
+  // Same config/sounds as the hook-spawned daemon (#42). An injected configDir
+  // (tests) is already explicit about where state lives.
+  const cliEnv = options.configDir !== undefined ? env : resolveCliEnv(env);
   const ctx: Ctx = {
-    env,
+    env: cliEnv,
     out,
     err,
     ensure,
-    ...(options.configDir !== undefined ? { configDir: options.configDir } : {}),
+    configDir: options.configDir ?? { env: cliEnv },
   };
 
   try {
@@ -105,7 +109,7 @@ export async function runCli(options: RunCliOptions = {}): Promise<RunCliResult>
         return await (
           await import("./doctor.js")
         ).runDoctor({
-          env,
+          env: cliEnv,
           out,
           err,
           ensure,
@@ -166,7 +170,7 @@ type Ctx = {
   out: (line: string) => void;
   err: (line: string) => void;
   ensure: NonNullable<RunCliOptions["ensureDaemon"]>;
-  configDir?: ResolveConfigDirOptions;
+  configDir: ResolveConfigDirOptions;
 };
 
 async function withDaemon<T>(ctx: Ctx, fn: (client: ControlPipeClient) => Promise<T>): Promise<T> {
@@ -342,7 +346,7 @@ async function previewSound(
     );
     return { exitCode: 1 };
   }
-  const soundPath = resolveBundledSoundPath(sound).preferred;
+  const soundPath = resolveBundledSoundPath(sound, { env: ctx.env }).preferred;
   ctx.out(
     style.ok(
       `Previewing "${sound}" via ${selected.capabilities.name} (tier ${selected.capabilities.tier}) at volume ${previewVolume}…`,

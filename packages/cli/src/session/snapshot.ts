@@ -65,6 +65,11 @@ function isValidSnapshot(value: unknown): value is RegistrySnapshot {
     const rec = s as Record<string, unknown>;
     if (typeof rec.sessionId !== "string" || rec.sessionId.length === 0) return false;
     if (typeof rec.startedAt !== "number" || typeof rec.lastSeenAt !== "number") return false;
+    for (const ids of [rec.activeTools, rec.endedTools]) {
+      if (ids !== undefined && !(Array.isArray(ids) && ids.every((i) => typeof i === "string"))) {
+        return false;
+      }
+    }
   }
   return true;
 }
