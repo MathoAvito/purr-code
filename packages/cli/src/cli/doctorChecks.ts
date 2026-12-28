@@ -603,7 +603,7 @@ async function checkSound(deps: DoctorDeps): Promise<DoctorCheck> {
     home: deps.home,
     ...deps.configDir,
   }).config;
-  const bundled = resolveBundledSoundPath(cfg.sound);
+  const bundled = resolveBundledSoundPath(cfg.sound, { env: deps.env });
   const source = existsSync(bundled.preferred)
     ? bundled.preferred
     : existsSync(bundled.wav)
