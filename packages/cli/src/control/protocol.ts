@@ -33,8 +33,17 @@ export type StartMessage = ControlMessageBase & {
 };
 
 export type SessionScopedMessage = ControlMessageBase & {
-  op: "heartbeat" | "stop" | "failure" | "session-end";
+  op: "stop" | "failure" | "session-end";
   sessionId: string;
+};
+
+/** Tool activity inside a turn. The id is Claude's opaque `tool_use_id`. */
+export type ToolActivity = { phase: "start" | "end"; id: string };
+
+export type HeartbeatMessage = ControlMessageBase & {
+  op: "heartbeat";
+  sessionId: string;
+  tool?: ToolActivity;
 };
 
 export type StatusMessage = ControlMessageBase & { op: "status"; id: string };
@@ -60,6 +69,7 @@ export type ShutdownMessage = ControlMessageBase & { op: "shutdown"; id: string 
 export type ControlRequest =
   | StartMessage
   | SessionScopedMessage
+  | HeartbeatMessage
   | StatusMessage
   | VolumeMessage
   | PreviewMessage
@@ -178,7 +188,17 @@ function validateOp(
       }
       return msg;
     }
-    case "heartbeat":
+    case "heartbeat": {
+      const sessionId = asNonEmptyString(raw.sessionId);
+      if (!sessionId) throw new Error("heartbeat requires sessionId");
+      const msg: HeartbeatMessage = { v: PROTOCOL_VERSION, op: "heartbeat", sessionId };
+      if (isPlainObject(raw.tool)) {
+        const { phase } = raw.tool;
+        const toolId = asRequestId(raw.tool.id);
+        if ((phase === "start" || phase === "end") && toolId) msg.tool = { phase, id: toolId };
+      }
+      return msg;
+    }
     case "stop":
     case "failure":
     case "session-end": {

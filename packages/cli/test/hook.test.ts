@@ -7,7 +7,11 @@ import { describe, expect, it } from "vitest";
 import { runHook } from "../src/hook/runHook.js";
 import { parseHookStdin, shouldSuppressHooks } from "../src/hook/parse.js";
 import { debugLog, hashSessionId } from "../src/log/debug.js";
-import { PROTOCOL_VERSION, type ControlRequest } from "../src/control/protocol.js";
+import {
+  PROTOCOL_VERSION,
+  parseControlMessage,
+  type ControlRequest,
+} from "../src/control/protocol.js";
 
 describe("hook adapter (PC-107)", () => {
   it("parses session_id and rejects bad stdin", () => {
@@ -47,18 +51,29 @@ describe("hook adapter (PC-107)", () => {
     });
   });
 
-  it("maps a tool-use heartbeat to a session-scoped heartbeat message (no pid)", async () => {
+  it("maps tool start/end to heartbeats carrying only the opaque tool id", async () => {
     const sent: ControlRequest[] = [];
-    await runHook({
-      event: "heartbeat",
-      stdin: JSON.stringify({ session_id: "s2", hook_event_name: "PreToolUse" }),
-      env: {},
-      send: (m) => {
-        sent.push(m);
-        return Promise.resolve();
-      },
-    });
-    expect(sent[0]).toEqual({ v: PROTOCOL_VERSION, op: "heartbeat", sessionId: "s2" });
+    const run = (event: "tool-start" | "tool-end", payload: object) =>
+      runHook({
+        event,
+        stdin: JSON.stringify({ session_id: "s2", tool_input: { command: "secret" }, ...payload }),
+        env: {},
+        send: (m) => {
+          sent.push(m);
+          return Promise.resolve();
+        },
+      });
+    await run("tool-start", { tool_use_id: "toolu_1" });
+    // Large tool output must not swallow the end event.
+    await run("tool-end", { tool_use_id: "toolu_1", tool_response: "x".repeat(500_000) });
+    await run("tool-start", {});
+    const base = { v: PROTOCOL_VERSION, op: "heartbeat", sessionId: "s2" };
+    expect(sent).toEqual([
+      { ...base, tool: { phase: "start", id: "toolu_1" } },
+      { ...base, tool: { phase: "end", id: "toolu_1" } },
+      base,
+    ]);
+    for (const m of sent) expect(parseControlMessage(JSON.stringify(m)).ok).toBe(true);
   });
 
   it("fail-silent on malformed stdin, send failure, and spawn failure", async () => {

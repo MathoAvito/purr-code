@@ -1,3 +1,8 @@
+import type { ToolActivity } from "../control/protocol.js";
+
+/** Bound on remembered tool ids per session (untrusted input). */
+const MAX_TRACKED_TOOLS = 64;
+
 export type SessionRecord = {
   sessionId: string;
   startedAt: number;
@@ -17,6 +22,13 @@ export type SessionRecord = {
    * Independent of `paused` (owned by the liveness watchdog) — ADR 0008.
    */
   idle?: boolean | undefined;
+  /**
+   * Tool calls started but not finished. A long build emits no events, so the
+   * abandoned-turn timeout must not fire while any are running (ADR 0008).
+   */
+  activeTools?: string[] | undefined;
+  /** Ends seen before their start — async hooks of a fast tool can race. */
+  endedTools?: string[] | undefined;
 };
 
 export type SessionStartInput = {
@@ -69,6 +81,9 @@ export class SessionRegistry {
       // A fresh start event implies the turn is active again.
       existing.paused = false;
       delete existing.idle;
+      // Tools interrupted with Esc never report an end; a new prompt clears them.
+      delete existing.activeTools;
+      delete existing.endedTools;
       return { created: false, activeCount: this.playbackCount() };
     }
     this.sessions.set(input.sessionId, {
@@ -84,12 +99,14 @@ export class SessionRegistry {
   /**
    * Touch lastSeenAt for any known session and clear the abandoned-turn `idle`
    * flag — any incoming event (including a tool heartbeat) means the turn is
-   * still live. Returns whether the session was resurrected from idle.
+   * still live. Tracks tool start/end when given. Returns whether the session was
+   * resurrected from idle.
    */
-  touch(sessionId: string): boolean {
+  touch(sessionId: string, tool?: ToolActivity): boolean {
     const existing = this.sessions.get(sessionId);
     if (!existing) return false;
     existing.lastSeenAt = this.now();
+    if (tool) trackTool(existing, tool);
     if (existing.idle) {
       delete existing.idle;
       return true;
@@ -145,4 +162,17 @@ export class SessionRegistry {
       this.sessions.set(r.sessionId, { ...r });
     }
   }
+}
+
+function trackTool(session: SessionRecord, tool: ToolActivity): void {
+  const [from, to] =
+    tool.phase === "start"
+      ? (["endedTools", "activeTools"] as const)
+      : (["activeTools", "endedTools"] as const);
+  // The matching half already arrived: the call is over either way.
+  if (session[from]?.includes(tool.id)) {
+    session[from] = session[from].filter((id) => id !== tool.id);
+    return;
+  }
+  session[to] = [...(session[to] ?? []), tool.id].slice(-MAX_TRACKED_TOOLS);
 }

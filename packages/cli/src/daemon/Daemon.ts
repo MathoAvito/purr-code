@@ -431,7 +431,7 @@ export class Daemon {
         // Tool-use heartbeat (PreToolUse / PostToolUse): the turn is still live.
         // Refresh lastSeenAt and clear any abandoned-turn `idle` flag. Never
         // creates a session — only an active turn's own tools reach here.
-        this.registry.touch(message.sessionId);
+        this.registry.touch(message.sessionId, message.tool);
       } else if (
         message.op === "stop" ||
         message.op === "failure" ||

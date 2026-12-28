@@ -36,8 +36,8 @@ export async function runHook(options: RunHookOptions): Promise<void> {
       return;
     }
 
-    const { sessionId } = parsed.payload;
-    const message = buildMessage(options.event, sessionId);
+    const { sessionId, toolUseId } = parsed.payload;
+    const message = buildMessage(options.event, sessionId, toolUseId);
 
     if (options.send) {
       await options.send(message);
@@ -78,7 +78,11 @@ export async function runHook(options: RunHookOptions): Promise<void> {
   }
 }
 
-function buildMessage(event: HookEventName, sessionId: string): ControlRequest {
+function buildMessage(
+  event: HookEventName,
+  sessionId: string,
+  toolUseId: string | undefined,
+): ControlRequest {
   if (event === "start") {
     const claudePid = process.ppid;
     const starttime = readStarttimeToken(claudePid);
@@ -88,6 +92,15 @@ function buildMessage(event: HookEventName, sessionId: string): ControlRequest {
       sessionId,
       claudePid,
       ...(starttime !== undefined ? { starttime } : {}),
+    };
+  }
+  if (event === "tool-start" || event === "tool-end") {
+    const phase = event === "tool-start" ? ("start" as const) : ("end" as const);
+    return {
+      v: PROTOCOL_VERSION,
+      op: "heartbeat",
+      sessionId,
+      ...(toolUseId !== undefined ? { tool: { phase, id: toolUseId } } : {}),
     };
   }
   return { v: PROTOCOL_VERSION, op: event, sessionId };

@@ -56,6 +56,8 @@ export async function reconcileRegistry(
     const cutoff = now() - abandonedTurnMs;
     for (const session of registry.list()) {
       if (session.paused) continue;
+      // A running tool is silent until it ends; only the stale TTL bounds it.
+      if (session.activeTools?.length) continue;
       if (session.lastSeenAt < cutoff && registry.setIdle(session.sessionId, true)) {
         idled.push(session.sessionId);
       }

@@ -13,6 +13,8 @@ const REQUIRED_EVENTS = [
   // timeout only fires on genuinely idle (e.g. Esc-interrupted) turns (ADR 0008).
   "PreToolUse",
   "PostToolUse",
+  // Failed tools fire this instead of PostToolUse.
+  "PostToolUseFailure",
 ] as const;
 
 const EVENT_ARG: Record<(typeof REQUIRED_EVENTS)[number], string> = {
@@ -20,8 +22,9 @@ const EVENT_ARG: Record<(typeof REQUIRED_EVENTS)[number], string> = {
   Stop: "stop",
   StopFailure: "failure",
   SessionEnd: "session-end",
-  PreToolUse: "heartbeat",
-  PostToolUse: "heartbeat",
+  PreToolUse: "tool-start",
+  PostToolUse: "tool-end",
+  PostToolUseFailure: "tool-end",
 };
 
 export type ValidateHooksManifestOptions = {

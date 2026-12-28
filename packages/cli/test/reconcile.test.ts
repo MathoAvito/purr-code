@@ -5,7 +5,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
   FakeAudioBackend,
@@ -126,6 +126,61 @@ describe("reconcileRegistry abandoned-turn release (ADR 0008)", () => {
     });
     expect(result.idled).toEqual([]);
     expect(reg.playbackCount()).toBe(1);
+  });
+
+  describe("running tools hold off the abandoned-turn timeout", () => {
+    let now: number;
+    let reg: SessionRegistry;
+    beforeEach(() => {
+      now = 0;
+      reg = new SessionRegistry({ now: () => now });
+      reg.start({ sessionId: "s" });
+    });
+    const tool = (phase: "start" | "end", id: string) => reg.touch("s", { phase, id });
+    /** Advance time, reconcile, and report whether the purr is still playing. */
+    const purringAfter = async (ms: number) => {
+      now += ms;
+      await reconcileRegistry(reg, {
+        now: () => now,
+        staleSessionMs: 600_000,
+        abandonedTurnMs: 90_000,
+        platform: "linux",
+      });
+      return reg.playbackCount() === 1;
+    };
+
+    it("purrs through a long tool, then times out normally once it ends", async () => {
+      tool("start", "build");
+      expect(await purringAfter(300_000)).toBe(true);
+      tool("end", "build");
+      expect(await purringAfter(60_000)).toBe(true);
+      expect(await purringAfter(31_000)).toBe(false);
+    });
+
+    it("keeps purring while any parallel tool is still running", async () => {
+      tool("start", "a");
+      tool("start", "b");
+      tool("end", "a");
+      expect(await purringAfter(300_000)).toBe(true);
+    });
+
+    it("does not leak a fast tool whose end arrives before its start", async () => {
+      tool("end", "fast");
+      tool("start", "fast");
+      expect(await purringAfter(91_000)).toBe(false);
+    });
+
+    it("is bounded by the stale TTL when Esc kills a tool silently", async () => {
+      tool("start", "killed");
+      expect(await purringAfter(599_000)).toBe(true);
+      expect(await purringAfter(2_000)).toBe(false);
+    });
+
+    it("a new prompt clears tools an Esc left behind", async () => {
+      tool("start", "killed");
+      reg.start({ sessionId: "s" });
+      expect(await purringAfter(91_000)).toBe(false);
+    });
   });
 });
 

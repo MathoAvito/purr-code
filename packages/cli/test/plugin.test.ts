@@ -82,13 +82,17 @@ describe("hooks.json manifest (PC-401 / §15)", () => {
     expect(validateHooksManifest(raw)).toEqual([]);
   });
 
-  it("wires PreToolUse/PostToolUse as heartbeat hooks (ADR 0008)", async () => {
+  it("wires tool events as tool-start/tool-end hooks (ADR 0008)", async () => {
     const raw = JSON.parse(await readFile(pluginHooksPath, "utf8")) as {
       hooks: Record<string, Array<{ hooks: Array<{ args: string[] }> }>>;
     };
-    for (const event of ["PreToolUse", "PostToolUse"]) {
+    for (const [event, arg] of [
+      ["PreToolUse", "tool-start"],
+      ["PostToolUse", "tool-end"],
+      ["PostToolUseFailure", "tool-end"],
+    ] as const) {
       const cmd = raw.hooks[event]?.[0]?.hooks?.[0];
-      expect(cmd?.args?.[1]).toBe("heartbeat");
+      expect(cmd?.args?.[1]).toBe(arg);
     }
   });
 

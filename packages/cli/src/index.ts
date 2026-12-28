@@ -8,7 +8,7 @@
 
 /**
  * Hook events PurrCode reacts to, verified against Claude Code in ADR 0001.
- * `PreToolUse`/`PostToolUse` are heartbeats for the abandoned-turn timeout
+ * `PreToolUse`/`PostToolUse`/`PostToolUseFailure` are heartbeats for the abandoned-turn timeout
  * (ADR 0008), not turn boundaries.
  */
 export const HOOK_EVENTS = [
@@ -18,6 +18,7 @@ export const HOOK_EVENTS = [
   "SessionEnd",
   "PreToolUse",
   "PostToolUse",
+  "PostToolUseFailure",
 ] as const;
 
 export type HookEvent = (typeof HOOK_EVENTS)[number];

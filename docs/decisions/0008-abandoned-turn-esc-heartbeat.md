@@ -85,6 +85,28 @@ longer than `abandonedTurnSeconds` (e.g. a very long pure-generation/thinking
 turn) fades early. Mitigated by raising `abandonedTurnSeconds`; still bounded
 and far better than the previous 10-minute floor.
 
+## Amendment (2026-12-28): running tools hold off the timeout
+
+A single tool longer than `abandonedTurnSeconds` (a build, a test suite) emits
+nothing between its start and end, so the purr faded mid-build. Captured on
+Claude Code **2.1.358** (Linux, PTY harness, mock API):
+
+- Success: `PreToolUse` → `PostToolUse`. Failure: `PreToolUse` →
+  `PostToolUseFailure` (no `PostToolUse`). Both carry the same `tool_use_id`.
+- **Esc while a tool runs: no further event at all**, until `SessionEnd`.
+
+So the hooks are now `tool-start` / `tool-end` (the latter also on
+`PostToolUseFailure`), and the daemon tracks running `tool_use_id`s per session.
+While any are running the abandoned-turn pass skips the session. Ids rather than
+a counter: hooks are async, so a fast tool's end can arrive before its start.
+Only the opaque id is forwarded; tool input and output are never read. The stdin
+cap for tool events is 4 MiB, since a dropped `tool-end` would look like a tool
+that is still running.
+
+**Accepted downside:** Esc *during a tool* is indistinguishable from a long tool,
+so it purrs until the next prompt or the stale TTL (`staleSessionMinutes`,
+default 10). The same TTL also ends the purr for a single tool longer than that.
+
 ## Consequences
 
 - **Backlog / code:** new `heartbeat` op (`control/protocol.ts`, hook adapter,

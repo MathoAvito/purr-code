@@ -33,12 +33,23 @@ for (const rel of requiredFiles) {
 }
 
 const hooks = JSON.parse(readFileSync(join(pluginRoot, "hooks", "hooks.json"), "utf8"));
-const events = ["UserPromptSubmit", "Stop", "StopFailure", "SessionEnd"];
+const events = [
+  "UserPromptSubmit",
+  "Stop",
+  "StopFailure",
+  "SessionEnd",
+  "PreToolUse",
+  "PostToolUse",
+  "PostToolUseFailure",
+];
 const argMap = {
   UserPromptSubmit: "start",
   Stop: "stop",
   StopFailure: "failure",
   SessionEnd: "session-end",
+  PreToolUse: "tool-start",
+  PostToolUse: "tool-end",
+  PostToolUseFailure: "tool-end",
 };
 
 for (const event of events) {
